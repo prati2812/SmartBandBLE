@@ -10,6 +10,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native/new-app-screen": "0.85.3",
     "@react-navigation/native": "^7.2.4",
     "@react-navigation/native-stack": "^7.15.1",
@@ -18,11 +19,11 @@
     "react-native-base64": "^0.2.2",
     "react-native-ble-plx": "^3.5.1",
     "react-native-gesture-handler": "^2.31.2",
-    "react-native-reanimated": "^4.3.1",
+    "react-native-reanimated": "4.6.0",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-screens": "^4.25.2",
     "react-native-svg": "^15.15.5",
-    "react-native-worklets": "^0.8.3",
+    "react-native-worklets": "0.12.2",
     "zustand": "^5.0.13"
   },
   "devDependencies": {

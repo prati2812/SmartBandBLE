@@ -12,6 +12,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import BLELoader from '../components/BLELoader';
 import GradientBackground from '../components/GradientBackground';
+import { useBLEStore } from '../store/useBLEStore';
 import { RootStackParamList } from '../types/navigation';
 import { palette, spacing } from '../utils/theme';
 
@@ -21,18 +22,22 @@ export default function Splash({ navigation }: Props) {
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(12);
   const scale = useSharedValue(0.92);
+  const hydrateAlarms = useBLEStore(state => state.hydrateAlarms);
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) });
     translateY.value = withTiming(0, { duration: 900, easing: Easing.out(Easing.quad) });
     scale.value = withRepeat(withTiming(1.02, { duration: 1800 }), -1, true);
 
+    // Load persisted alarms from AsyncStorage while the splash animation plays
+    hydrateAlarms();
+
     const timer = setTimeout(() => {
       navigation.replace('Home');
     }, 2200);
 
     return () => clearTimeout(timer);
-  }, [navigation, opacity, scale, translateY]);
+  }, [navigation, opacity, scale, translateY, hydrateAlarms]);
 
   const heroStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
