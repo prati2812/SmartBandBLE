@@ -1,8 +1,14 @@
 import { Device } from 'react-native-ble-plx';
 import { create } from 'zustand';
 
-import { saveAlarms, loadAlarms } from '../services/storageService';
-import { Alarm, ConnectionStatus } from '../types/ble';
+import {
+  saveAlarms,
+  loadAlarms,
+  saveSleepSessions,
+  loadSleepSessions,
+} from '../shared/services/storageService';
+import { Alarm, ConnectionStatus } from '../shared/types/alarm';
+import { SleepSession } from '../shared/types/sleep';
 
 interface BLEState {
   scannedDevices: Device[];
@@ -11,6 +17,8 @@ interface BLEState {
   batteryLevel: number | null;
   lastSyncedAt: string | null;
   alarms: Alarm[];
+  sleepSessions: SleepSession[];
+  sleepTargetMin: number;
   pendingPayload: string | null;
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -27,8 +35,16 @@ interface BLEState {
   toggleAlarm: (id: string) => void;
   deleteAlarm: (id: string) => void;
 
+  alarmState: 'idle' | 'firing' | 'snoozed';
+  activeAlarmId: string | null;
+
+  // ── Actions ──────────────────────────────────────────────────────────────
+  setAlarmState: (state: 'idle' | 'firing' | 'snoozed', alarmId?: string) => void;
+
   // Storage hydration — call once on app start
   hydrateAlarms: () => Promise<void>;
+  hydrateSleepSessions: () => Promise<void>;
+  addSleepSession: (session: SleepSession) => void;
 
   hydrateConnectionSnapshot: (snapshot: {
     device: Device;
@@ -45,7 +61,11 @@ export const useBLEStore = create<BLEState>((set, get) => ({
   batteryLevel: null,
   lastSyncedAt: null,
   alarms: [],
+  sleepSessions: [],
+  sleepTargetMin: 480,
   pendingPayload: null,
+  alarmState: 'idle',
+  activeAlarmId: null,
 
   // ── Scan ─────────────────────────────────────────────────────────────────
   addOrUpdateScannedDevice: (device) =>
@@ -80,6 +100,9 @@ export const useBLEStore = create<BLEState>((set, get) => ({
   setLastSyncedAt: lastSyncedAt => set({ lastSyncedAt }),
   setPendingPayload: pendingPayload => set({ pendingPayload }),
 
+  setAlarmState: (alarmState, alarmId) =>
+    set({ alarmState, activeAlarmId: alarmId ?? null }),
+
   // ── Alarms (with AsyncStorage persistence) ────────────────────────────────
   upsertAlarm: (alarm) => {
     set((state) => {
@@ -96,7 +119,9 @@ export const useBLEStore = create<BLEState>((set, get) => ({
   toggleAlarm: (id) => {
     set((state) => {
       const nextAlarms = state.alarms.map(alarm =>
-        alarm.id === id ? { ...alarm, enabled: !alarm.enabled } : alarm,
+        alarm.id === id
+          ? { ...alarm, enabled: !alarm.enabled, syncedAt: undefined }
+          : alarm,
       );
       saveAlarms(nextAlarms);
       return { alarms: nextAlarms };
@@ -119,6 +144,22 @@ export const useBLEStore = create<BLEState>((set, get) => ({
     if (persisted.length > 0) {
       set({ alarms: persisted });
     }
+  },
+
+  hydrateSleepSessions: async () => {
+    const persisted = await loadSleepSessions();
+    if (persisted.length > 0) {
+      set({ sleepSessions: persisted });
+    }
+  },
+
+  addSleepSession: (session) => {
+    set((state) => {
+      const filtered = state.sleepSessions.filter(s => s.id !== session.id);
+      const nextSessions = [session, ...filtered].slice(0, 90);
+      saveSleepSessions(nextSessions);
+      return { sleepSessions: nextSessions };
+    });
   },
 
   // ── Connection snapshot ───────────────────────────────────────────────────
